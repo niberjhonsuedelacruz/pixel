@@ -2,29 +2,30 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Galería de píxeles</title>
 <style>
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:#000;color:#ffb3c6;font-family:Georgia,serif;overflow:hidden}
-  body{display:flex}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#000;color:#e6e6e6;font-family:Georgia,serif;overflow:hidden}
+  body{display:flex;height:100dvh}
 
   /* ================= ESCENARIO ================= */
   #stage{flex:1;min-width:0;display:flex;flex-direction:column;background:#000}
   #toolbar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;
-    padding:8px 12px;background:#0b0407;border-bottom:1px solid #2a0d18;font-size:13px;flex-shrink:0}
+    padding:8px 12px;background:#121212;border-bottom:1px solid #2e2e2e;font-size:13px;flex-shrink:0}
   .grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .lbl{opacity:.6;font-size:12px}
-  .seg{display:flex;border:1px solid #5a2236;border-radius:18px;overflow:hidden}
-  .seg button{background:#1a0a10;color:#ffb3c6;border:0;padding:6px 14px;font:13px Georgia,serif;cursor:pointer;transition:.15s}
-  .seg button:hover{background:#2a0d18}
-  .seg button.on{background:#7a2f49;color:#fff}
-  select{background:#1a0a10;color:#ffb3c6;border:1px solid #5a2236;border-radius:12px;padding:5px 8px;font:13px Georgia,serif}
-  .chk{display:flex;align-items:center;gap:5px;cursor:pointer}
-  .btn{background:#1a0a10;color:#ffb3c6;border:1px solid #5a2236;padding:6px 12px;border-radius:18px;
+  .seg{display:flex;border:1px solid #4a4a4a;border-radius:18px;overflow:hidden}
+  .seg button{background:#242424;color:#e6e6e6;border:0;padding:6px 14px;font:13px Georgia,serif;cursor:pointer;transition:.15s}
+  .seg button:hover{background:#2e2e2e}
+  .seg button.on{background:#2f6fb5;color:#fff}
+  select{background:#242424;color:#e6e6e6;border:1px solid #4a4a4a;border-radius:12px;padding:5px 8px;font:13px Georgia,serif}
+  .chk{display:flex;align-items:center;gap:6px;cursor:pointer}
+  .btn{background:#242424;color:#e6e6e6;border:1px solid #4a4a4a;padding:6px 12px;border-radius:18px;
     font:13px Georgia,serif;cursor:pointer;opacity:.9;transition:.2s}
-  .btn:hover{opacity:1;border-color:#ff7da1}
-  .btn.on{background:#7a2f49;border-color:#ff7da1;color:#fff}
+  .btn:hover{opacity:1;border-color:#6ea8fe}
+  .btn.on{background:#2f6fb5;border-color:#6ea8fe;color:#fff}
+  .btn:disabled{opacity:.3;pointer-events:none}
   .dis{opacity:.3;pointer-events:none}
 
   #view{flex:1;position:relative;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
@@ -33,48 +34,92 @@
   #orig{display:none;opacity:0;transition:opacity .9s ease;pointer-events:none}
   #foot{text-align:center;font-size:12px;opacity:.45;padding:5px 8px;flex-shrink:0}
 
-  #drop{width:min(520px,86%);height:min(300px,70%);border:2px dashed #7a2f49;border-radius:22px;
+  #drop{width:min(520px,86%);height:min(300px,70%);border:2px dashed #555;border-radius:22px;
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;text-align:center;
-    background:radial-gradient(ellipse at center,#2a0d18 0%,#000 75%);transition:.2s;padding:12px}
-  #drop.over{border-color:#ff7da1;transform:scale(1.02)}
+    background:radial-gradient(ellipse at center,#2e2e2e 0%,#000 75%);transition:.2s;padding:12px}
+  #drop.over{border-color:#6ea8fe;transform:scale(1.02)}
   #drop .big{font-size:44px} #drop .t{font-size:19px} #drop .s{font-size:13px;opacity:.65}
 
-  /* pantalla completa: solo la imagen; la barra aparece al acercar el mouse arriba */
   #stage:fullscreen #toolbar{position:absolute;top:0;left:0;right:0;z-index:5;opacity:0;transition:opacity .25s;background:#000c}
   #stage:fullscreen #toolbar:hover{opacity:1}
   #stage:fullscreen #foot{display:none}
 
   /* ================= PANEL LATERAL ================= */
-  #side{width:310px;background:#0b0407;border-left:1px solid #2a0d18;overflow-y:auto;padding:12px;
+  #side{width:310px;background:#121212;border-left:1px solid #2e2e2e;overflow-y:auto;padding:12px;
     display:flex;flex-direction:column;gap:12px;flex-shrink:0}
-  .card{background:#14070d;border:1px solid #2e1019;border-radius:16px;padding:12px}
+  .card{background:#1a1a1a;border:1px solid #333;border-radius:16px;padding:12px}
   .card h3{margin:0 0 10px;font-size:15px;font-weight:normal;display:flex;justify-content:space-between;align-items:center}
+  .card h3 small{opacity:.65;font-size:13px}
   #now{font-size:14px;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .row{display:flex;justify-content:space-between;font-size:12px;opacity:.7}
   .ctr{display:flex;justify-content:center;gap:8px;margin:8px 0}
-  .ctr .btn{font-size:16px;padding:6px 14px}
-  input[type=range]{width:100%;accent-color:#ff5c8a;margin:4px 0}
-  #tracks{list-style:none;margin:8px 0 0;padding:0;max-height:130px;overflow-y:auto}
-  #tracks li{padding:5px 8px;border-radius:8px;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #tracks li:hover{background:#2a0d18} #tracks li.cur{background:#5a2236}
-  #grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .th{position:relative;aspect-ratio:1;background:#000;border:2px solid #2e1019;border-radius:12px;overflow:hidden;cursor:pointer}
+  .ctr .btn{font-size:16px;padding:6px 16px;min-width:52px}
+  input[type=range]{width:100%;accent-color:#4a90d9;margin:4px 0}
+  input[type=range]:disabled{opacity:.35}
+  .msg{font-size:12px;color:#9bbbe0;min-height:0;margin-top:6px}
+  #tracks{list-style:none;margin:8px 0 0;padding:0;max-height:160px;overflow-y:auto}
+  #tracks li{padding:7px 8px;border-radius:8px;font-size:13px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tracks li:hover{background:#2e2e2e} #tracks li.cur{background:#2c4a6e}
+  #tracks li.emptyli{white-space:normal;text-align:center;opacity:.6;border:1px dashed #4a4a4a;padding:12px}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+  .th{position:relative;aspect-ratio:1;background:#000;border:2px solid #333;border-radius:12px;overflow:hidden;cursor:pointer}
   .th img{width:100%;height:100%;object-fit:contain;display:block}
-  .th.cur{border-color:#ff5c8a;box-shadow:0 0 12px #ff5c8a66}
-  .th .x{position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:#000b;color:#ffb3c6;
-    cursor:pointer;font-size:13px;line-height:22px;padding:0;opacity:0;transition:.15s}
+  .th.cur{border-color:#4a90d9;box-shadow:0 0 12px #4a90d966}
+  .th .x{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:0;background:#000b;color:#e6e6e6;
+    cursor:pointer;font-size:13px;line-height:24px;padding:0;opacity:0;transition:.15s}
   .th:hover .x{opacity:1}
   .empty{font-size:13px;opacity:.55;text-align:center;padding:14px 4px}
+
+  #nav,#backdrop{display:none}
+
+  /* ================= CELULAR: imagen grande + paneles que se abren desde abajo ================= */
   @media(max-width:800px){
+    :root{--nav:58px}
     body{flex-direction:column}
-    #side{width:100%;height:42vh;border-left:0;border-top:1px solid #2a0d18}
+    #stage{flex:1;min-height:0}
+    #foot{display:none}
+    #full{display:none}
+
+    #nav{display:flex;flex-shrink:0;height:calc(var(--nav) + env(safe-area-inset-bottom));padding:4px 4px env(safe-area-inset-bottom);
+      background:#121212;border-top:1px solid #2e2e2e;position:relative;z-index:60}
+    #nav button{flex:1;background:none;border:0;color:#e6e6e6;font:11px Georgia,serif;border-radius:12px;opacity:.8;
+      display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:2px}
+    #nav button .ic{font-size:19px;line-height:1}
+    #nav button.on{background:#2e2e2e;opacity:1}
+
+    #backdrop{position:fixed;inset:0;z-index:40;background:#0005}
+    body[data-tab] #backdrop{display:block}
+
+    #toolbar,#side{position:fixed;left:0;right:0;bottom:calc(var(--nav) + env(safe-area-inset-bottom));z-index:50;
+      width:auto;max-height:64dvh;overflow-y:auto;border:1px solid #2e2e2e;border-bottom:0;border-radius:20px 20px 0 0;
+      background:#121212;box-shadow:0 -10px 30px #000a;
+      transform:translateY(105%);visibility:hidden;transition:transform .28s ease,visibility 0s .28s}
+    body[data-tab="opts"] #toolbar,
+    body[data-tab="music"] #side,
+    body[data-tab="gallery"] #side{transform:none;visibility:visible;transition:transform .28s ease,visibility 0s}
+    body[data-tab="music"] #cardGallery{display:none}
+    body[data-tab="gallery"] #cardMusic{display:none}
+
+    #toolbar{flex-direction:column;align-items:stretch;gap:16px;padding:18px 16px;font-size:15px;border-left:0}
+    #toolbar .grp{width:100%}
+    .lbl{font-size:13px}
+    .seg{flex:1} .seg button{flex:1;padding:11px 10px;font-size:15px}
+    select{font-size:15px;padding:9px 10px;flex:1}
+    #pixopts{gap:12px}
+    #pixopts .chk{width:100%;padding:6px 0}
+    #toolbar .btn{flex:1;padding:12px 10px;font-size:15px}
+    #side{padding:12px;border-left:0}
+    .ctr .btn{padding:10px 18px}
+    #tracks{max-height:34dvh}
+    .card h3 .btn{padding:8px 14px;font-size:14px}
+    #grid{grid-template-columns:repeat(3,1fr)}
+    .th .x{opacity:1}
   }
 </style>
 </head>
 <body>
 
 <div id="stage">
-  <!-- Barra de opciones (fuera de la imagen, nunca la tapa) -->
   <div id="toolbar">
     <div class="grp">
       <span class="lbl">Modo</span>
@@ -82,20 +127,20 @@
         <button id="mPix" class="on">Pixelado</button>
         <button id="mOrig">Original</button>
       </div>
-      <span id="pixopts" class="grp">
-        <span class="lbl">Píxel</span>
-        <select id="detail">
-          <option value="2">Fino</option>
-          <option value="3" selected>Medio</option>
-          <option value="5">Grande</option>
-          <option value="8">Enorme</option>
-        </select>
-        <label class="chk"><input type="checkbox" id="nobg"> Sin fondo oscuro</label>
-      </span>
+    </div>
+    <div class="grp" id="pixopts">
+      <span class="lbl">Píxel</span>
+      <select id="detail">
+        <option value="2">Fino</option>
+        <option value="3" selected>Medio</option>
+        <option value="5">Grande</option>
+        <option value="8">Enorme</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="nobg"> Sin fondo oscuro</label>
     </div>
     <div class="grp">
-      <button class="btn" id="replay" title="Volver a dibujar desde cero">↻ Repetir</button>
-      <button class="btn" id="slide" title="Cambia de foto automáticamente">▶ Presentación</button>
+      <button class="btn" id="replay">↻ Repetir</button>
+      <button class="btn" id="slide">▶&#xFE0E; Presentación</button>
       <button class="btn" id="full" title="Solo la imagen (Esc para salir)">⛶ Pantalla completa</button>
     </div>
   </div>
@@ -103,8 +148,8 @@
   <div id="view">
     <div id="drop">
       <div class="big">✦</div>
-      <div class="t">Arrastra tus fotos aquí o haz clic para elegirlas</div>
-      <div class="s">Puedes subir varias · también puedes soltar tu música · todo ocurre en tu navegador</div>
+      <div class="t">Toca o arrastra para elegir tus fotos</div>
+      <div class="s">Puedes subir varias · todo ocurre en tu navegador</div>
     </div>
     <canvas id="c"></canvas>
     <img id="orig" alt="">
@@ -113,32 +158,43 @@
 </div>
 
 <aside id="side">
-  <section class="card">
-    <h3>♪ Música</h3>
+  <section class="card" id="cardMusic">
+    <h3><span>♪ Música <small id="mcount"></small></span>
+      <button class="btn" id="addmusic">＋ Canciones</button></h3>
     <div id="now">Sin canción · suena una melodía ambiental</div>
-    <input type="range" id="seek" min="0" max="1000" value="0">
+    <input type="range" id="seek" min="0" max="1000" value="0" disabled>
     <div class="row"><span id="tcur">0:00</span><span id="tdur">0:00</span></div>
     <div class="ctr">
-      <button class="btn" id="prev" title="Anterior">⏮</button>
-      <button class="btn" id="play" title="Reproducir / pausar">▶</button>
-      <button class="btn" id="next" title="Siguiente">⏭</button>
+      <button class="btn" id="prev" title="Anterior">⏮&#xFE0E;</button>
+      <button class="btn" id="play" title="Reproducir / pausar">▶&#xFE0E;</button>
+      <button class="btn" id="next" title="Siguiente">⏭&#xFE0E;</button>
     </div>
-    <label class="row" style="opacity:1;align-items:center;gap:8px">🔉
+    <label class="row" style="opacity:1;align-items:center;gap:8px">🔉&#xFE0E;
       <input type="range" id="vol" min="0" max="1" step="0.01" value="0.5">
     </label>
-    <button class="btn" id="addmusic" style="width:100%;margin-top:6px">🎵 Subir música</button>
+    <div class="msg" id="mmsg"></div>
     <ul id="tracks"></ul>
   </section>
 
-  <section class="card">
-    <h3><span>Galería <small id="count" style="opacity:.6"></small></span>
+  <section class="card" id="cardGallery">
+    <h3><span>Galería <small id="count"></small></span>
       <button class="btn" id="addimg">＋ Fotos</button></h3>
     <div id="grid"></div>
   </section>
 </aside>
 
+<div id="backdrop"></div>
+<nav id="nav">
+  <button id="nGal"><span class="ic">🖼&#xFE0E;</span><span id="nGalT">Fotos</span></button>
+  <button id="nMus"><span class="ic">♪</span><span id="nMusT">Música</span></button>
+  <button id="nPlay"><span class="ic" id="nPlayI">▶&#xFE0E;</span><span id="nPlayT">Play</span></button>
+  <button id="nOpt"><span class="ic">⚙&#xFE0E;</span><span>Opciones</span></button>
+  <button id="nFull"><span class="ic">⛶</span><span>Completa</span></button>
+</nav>
+
 <input type="file" id="imgfile" accept="image/*" multiple hidden>
-<input type="file" id="musfile" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" multiple hidden>
+<!-- sin "accept": así el celular abre el selector de archivos normal (el de "audio" a veces solo reproduce el archivo en vez de seleccionarlo) -->
+<input type="file" id="musfile" multiple hidden>
 
 <script>
 // =============== AJUSTES ===============
@@ -152,11 +208,29 @@ const SLIDE_ORIG    = 15000;  // ms por foto en presentación (modo original)
 // =======================================
 
 const $ = id => document.getElementById(id);
+const PLAY='▶\uFE0E', PAUSE='❚❚';
+const mq = matchMedia('(max-width:800px)');
 const canvas=$('c'), ctx=canvas.getContext('2d'), origEl=$('orig');
 let STEP=3,W=0,H=0,N=0,buf32,imgData,cx,cy;
 let tx,ty,fx,fy,gx,gy,px,py,col,dly,tw,vis;
 let state='formed',tStart=0,durNow=DUR_FORMAR,raf=0;
 let origMode=false, origShown=false, showAt=0, settleAt=0;
+
+/* =====================================================
+   PANELES (celular)
+   ===================================================== */
+function setTab(t){
+  if(t) document.body.dataset.tab=t; else delete document.body.dataset.tab;
+  $('nGal').classList.toggle('on',t==='gallery'); $('nMus').classList.toggle('on',t==='music'); $('nOpt').classList.toggle('on',t==='opts');
+}
+const toggleTab = t => setTab(document.body.dataset.tab===t?null:t);
+$('nGal').onclick=()=>toggleTab('gallery');
+$('nMus').onclick=()=>toggleTab('music');
+$('nOpt').onclick=()=>toggleTab('opts');
+$('nPlay').onclick=()=>$('play').click();
+$('nFull').onclick=()=>toggleFull();
+$('backdrop').onclick=()=>setTab(null);
+function toggleFull(){ const s=$('stage'); document.fullscreenElement?document.exitFullscreen():(s.requestFullscreen&&s.requestFullscreen()); }
 
 /* =====================================================
    GALERÍA
@@ -168,7 +242,7 @@ $('drop').onclick = () => $('imgfile').click();
 $('addimg').onclick = () => $('imgfile').click();
 $('imgfile').onchange = e => { addImages([...e.target.files]); e.target.value=''; };
 
-const isAudio = f => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|m4a|flac|aac)$/i.test(f.name);
+const isAudio = f => f.type.startsWith('audio/') || /\.(mp3|wav|ogg|oga|m4a|aac|flac|opus|weba|wma|mp4)$/i.test(f.name);
 const isImage = f => f.type.startsWith('image/');
 ['dragover','dragenter'].forEach(ev=>window.addEventListener(ev,e=>{e.preventDefault();$('drop').classList.add('over');}));
 ['dragleave','drop'].forEach(ev=>window.addEventListener(ev,e=>{e.preventDefault();$('drop').classList.remove('over');}));
@@ -203,24 +277,31 @@ async function addImages(files){
   items.push(...loaded);
   renderGrid();
   select(first);
+  if(mq.matches) setTab(null);          // en celular se cierra el panel para ver la imagen
+}
+function updateCounts(){
+  $('count').textContent = items.length?`(${items.length})`:'';
+  $('nGalT').textContent = items.length?`Fotos (${items.length})`:'Fotos';
+  $('mcount').textContent = tracks.length?`(${tracks.length})`:'';
+  $('nMusT').textContent = tracks.length?`Música (${tracks.length})`:'Música';
 }
 function renderGrid(){
   const g=$('grid'); g.innerHTML='';
-  $('count').textContent=items.length?`(${items.length})`:'';
-  if(!items.length){ g.innerHTML='<div class="empty" style="grid-column:1/-1">Aún no hay fotos.<br>Sube varias y cámbialas con un clic.</div>'; return; }
+  updateCounts();
+  if(!items.length){ g.innerHTML='<div class="empty" style="grid-column:1/-1">Aún no hay fotos.<br>Sube varias y cámbialas con un toque.</div>'; return; }
   items.forEach((it,i)=>{
     const d=document.createElement('div'); d.className='th'+(i===cur?' cur':''); d.title=it.name;
     const im=document.createElement('img'); im.src=it.thumb; d.appendChild(im);
     const x=document.createElement('button'); x.className='x'; x.textContent='✕'; x.title='Quitar';
     x.onclick=e=>{ e.stopPropagation(); removeImage(i); };
     d.appendChild(x);
-    d.onclick=()=>select(i);
+    d.onclick=()=>{ select(i); if(mq.matches) setTab(null); };
     g.appendChild(d);
   });
 }
 function select(i){
   cur=i; renderGrid();
-  build(N>0 && canvas.style.display==='block');   // si ya había una foto, sus píxeles se transforman en la nueva
+  build(N>0 && canvas.style.display==='block');
 }
 function removeImage(i){
   items.splice(i,1);
@@ -245,11 +326,11 @@ $('mPix').onclick  = () => setMode(false);
 $('mOrig').onclick = () => setMode(true);
 $('detail').onchange = () => cur>=0 && build(true);
 $('nobg').onchange   = () => cur>=0 && build(true);
-$('replay').onclick  = () => cur>=0 && build(false);
-$('full').onclick    = () => { const s=$('stage'); document.fullscreenElement?document.exitFullscreen():(s.requestFullscreen&&s.requestFullscreen()); };
+$('replay').onclick  = () => { if(cur>=0){ build(false); if(mq.matches) setTab(null); } };
+$('full').onclick    = toggleFull;
 $('slide').onclick   = () => {
   slide=!slide; $('slide').classList.toggle('on',slide);
-  $('slide').textContent=slide?'⏸ Presentación':'▶ Presentación'; armSlide();
+  $('slide').textContent=(slide?PAUSE:PLAY)+' Presentación'; armSlide();
 };
 function armSlide(){
   clearTimeout(slideTimer);
@@ -291,7 +372,7 @@ function build(morph){
   for(let i=0;i<N;i++) tw[i]=Math.random()*Math.PI*2;
   imgData=ctx.createImageData(W,H); buf32=new Uint32Array(imgData.data.buffer);
 
-  if(morph && oldN>0){            // los píxeles de la foto anterior se convierten en la nueva
+  if(morph && oldN>0){
     for(let i=0;i<N;i++){ const j=(Math.random()*oldN)|0; fx[i]=px[i]=oldx[j]; fy[i]=py[i]=oldy[j]; vis[i]=1; }
   } else {
     for(let i=0;i<N;i++){
@@ -300,7 +381,6 @@ function build(morph){
     }
   }
 
-  // modo original: la foto real (calidad completa) aparece sobre los píxeles cuando terminan de formarse
   origShown=false; origEl.style.opacity=0;
   if(origMode){ origEl.src=srcImg.src; origEl.style.display='block'; } else origEl.style.display='none';
 
@@ -314,7 +394,7 @@ function startForm(retraso,keepFrom){
   for(let i=0;i<N;i++){
     if(!keepFrom){ fx[i]=px[i]; fy[i]=py[i]; }
     gx[i]=tx[i]; gy[i]=ty[i];
-    dly[i]=(1-ty[i]/H)*retraso*0.75+Math.random()*retraso*0.25;   // se arma de abajo hacia arriba
+    dly[i]=(1-ty[i]/H)*retraso*0.75+Math.random()*retraso*0.25;
   }
   kick();
 }
@@ -353,7 +433,7 @@ function frame(now){
     for(let dy=0;dy<STEP;dy++){ const o=(yi+dy)*W+xi; for(let dx=0;dx<STEP;dx++) buf32[o+dx]=c; }
   }
   ctx.putImageData(imgData,0,0);
-  if(origMode && origShown && !scat && now>showAt+1000) return;   // la foto original ya cubre todo: se detiene la animación (ahorra CPU)
+  if(origMode && origShown && !scat && now>showAt+1000) return;
   raf=requestAnimationFrame(frame);
 }
 
@@ -375,31 +455,47 @@ $('addmusic').onclick=()=>$('musfile').click();
 $('musfile').onchange=e=>{ addTracks([...e.target.files]); e.target.value=''; };
 
 function addTracks(files){
-  files=files.filter(isAudio); if(!files.length) return;
+  if(!files.length) return;
+  const good=files.filter(isAudio), bad=files.length-good.length;
+  if(!good.length){ $('mmsg').textContent='⚠ Ese archivo no parece ser de audio (usa mp3, wav, m4a, ogg…).'; return; }
   const wasEmpty=tracks.length===0, first=tracks.length;
-  files.forEach(f=>tracks.push({name:f.name.replace(/\.[^.]+$/,''),url:URL.createObjectURL(f)}));
+  good.forEach(f=>tracks.push({name:f.name.replace(/\.[^.]+$/,''),url:URL.createObjectURL(f)}));
+  $('mmsg').textContent=`✔ ${good.length} ${good.length===1?'canción agregada':'canciones agregadas'} · total: ${tracks.length}`+(bad?` · ${bad} omitido(s)`:'');
   synthStop();
   if(wasEmpty||audio.paused) selectTrack(first,true); else renderTracks();
 }
 function selectTrack(i,play){
   tcur=i; audio.src=tracks[i].url; renderTracks(); updateNow();
-  if(play) audio.play().catch(()=>{});
+  if(play) audio.play().catch(()=>{ $('mmsg').textContent='Toca ▶ para reproducir'; });
   updatePlay();
 }
 function renderTracks(){
   const ul=$('tracks'); ul.innerHTML='';
-  tracks.forEach((t,i)=>{ const li=document.createElement('li'); li.textContent=(i+1)+'. '+t.name;
-    if(i===tcur) li.className='cur'; li.onclick=()=>selectTrack(i,true); ul.appendChild(li); });
+  updateCounts();
+  $('seek').disabled=!tracks.length; $('prev').disabled=$('next').disabled=!tracks.length;
+  if(!tracks.length){
+    const li=document.createElement('li'); li.className='emptyli';
+    li.textContent='Aún no hay canciones. Toca aquí para subir las tuyas.'; li.onclick=()=>$('musfile').click();
+    ul.appendChild(li); return;
+  }
+  tracks.forEach((t,i)=>{
+    const li=document.createElement('li'); li.textContent=(i+1)+'. '+t.name;
+    if(i===tcur) li.className='cur'; li.onclick=()=>selectTrack(i,true); ul.appendChild(li);
+  });
 }
-function updateNow(){ $('now').textContent = tcur>=0 ? tracks[tcur].name : 'Sin canción · suena una melodía ambiental'; }
-function updatePlay(){ const playing = tracks.length ? !audio.paused : synthOn; $('play').textContent = playing?'⏸':'▶'; }
+function updateNow(){ $('now').textContent = tcur>=0 ? `${tcur+1}/${tracks.length} · ${tracks[tcur].name}` : 'Sin canción · suena una melodía ambiental'; }
+function updatePlay(){
+  const playing = tracks.length ? !audio.paused : synthOn;
+  $('play').textContent = playing?PAUSE:PLAY;
+  $('nPlayI').textContent = playing?PAUSE:PLAY; $('nPlayT').textContent = playing?'Pausa':'Play';
+}
 
 $('play').onclick=()=>{
   if(tracks.length){ audio.paused ? audio.play().catch(()=>{}) : audio.pause(); }
   else synthOn ? synthStop() : synthStart();
   updatePlay();
 };
-function step(d){ if(!tracks.length) return; selectTrack((tcur+d+tracks.length)%tracks.length,true); }
+function step(d){ if(!tracks.length) return; selectTrack((tcur+d+tracks.length)%tracks.length,true); updateNow(); }
 $('prev').onclick=()=>step(-1);
 $('next').onclick=()=>step(1);
 audio.addEventListener('ended',()=>step(1));
@@ -448,7 +544,7 @@ function bells(){
   bellTimer=setTimeout(bells,1500+Math.random()*2200);
 }
 
-renderGrid(); renderTracks();
+renderGrid(); renderTracks(); updatePlay();
 </script>
 </body>
 </html>
