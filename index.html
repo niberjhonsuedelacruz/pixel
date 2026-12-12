@@ -27,10 +27,15 @@
   .btn.on{background:#2f6fb5;border-color:#6ea8fe;color:#fff}
   .btn:disabled{opacity:.3;pointer-events:none}
   .dis{opacity:.3;pointer-events:none}
+  .rrow{display:flex;align-items:center;gap:6px}
+  .rrow input[type=range]{width:100px}
+  #rhythmopts{gap:8px 16px}
+  #beatdot{width:12px;height:12px;border-radius:50%;background:#4a90d9;opacity:.15;display:inline-block;box-shadow:0 0 8px #4a90d9}
 
   #view{flex:1;position:relative;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
-  #c,#orig{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  #c,#orig,#rc{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
   #c{display:none;cursor:pointer}
+  #rc{display:none}
   #orig{display:none;opacity:0;transition:opacity .9s ease;pointer-events:none}
   #foot{text-align:center;font-size:12px;opacity:.45;padding:5px 8px;flex-shrink:0}
 
@@ -107,6 +112,7 @@
     select{font-size:15px;padding:9px 10px;flex:1}
     #pixopts{gap:12px}
     #pixopts .chk{width:100%;padding:6px 0}
+    #rhythmopts{width:100%;flex-direction:column;align-items:stretch} .rrow{width:100%} .rrow input[type=range]{flex:1;width:auto} .rrow .lbl{min-width:104px}
     #toolbar .btn{flex:1;padding:12px 10px;font-size:15px}
     #side{padding:12px;border-left:0}
     .ctr .btn{padding:10px 18px}
@@ -121,7 +127,7 @@
 
 <div id="stage">
   <div id="toolbar">
-    <div class="grp">
+    <div class="grp" id="grpMode">
       <span class="lbl">Modo</span>
       <div class="seg">
         <button id="mPix" class="on">Pixelado</button>
@@ -139,6 +145,17 @@
       <label class="chk"><input type="checkbox" id="nobg"> Sin fondo oscuro</label>
     </div>
     <div class="grp">
+      <button class="btn" id="bRhythm" title="La imagen se pixeliza al ritmo de la música">♫ Ritmo</button>
+      <span class="grp" id="rhythmopts" style="display:none">
+        <label class="rrow"><span class="lbl">Efecto</span>
+          <select id="rstyle"><option value="boom" selected>Explosión</option><option value="pix">Pixelado</option></select></label>
+        <label class="rrow"><span class="lbl">Intensidad</span><input type="range" id="rint" min="10" max="100" value="65"></label>
+        <label class="rrow"><span class="lbl">Sensibilidad</span><input type="range" id="rsens" min="1" max="100" value="55"></label>
+        <label class="rrow"><span class="lbl">Sincronía <small id="rlagv">0</small> ms</span><input type="range" id="rlag" min="-300" max="500" step="10" value="0"></label>
+        <span id="beatdot" title="Parpadea con cada beat detectado"></span>
+      </span>
+    </div>
+    <div class="grp">
       <button class="btn" id="replay">↻ Repetir</button>
       <button class="btn" id="slide">▶&#xFE0E; Presentación</button>
       <button class="btn" id="full" title="Solo la imagen (Esc para salir)">⛶ Pantalla completa</button>
@@ -152,6 +169,7 @@
       <div class="s">Puedes subir varias · todo ocurre en tu navegador</div>
     </div>
     <canvas id="c"></canvas>
+    <canvas id="rc"></canvas>
     <img id="orig" alt="">
   </div>
   <div id="foot">Clic sobre la imagen: se deshace en píxeles · otro clic: se vuelve a dibujar</div>
@@ -212,7 +230,7 @@ const PLAY='▶\uFE0E', PAUSE='❚❚';
 const mq = matchMedia('(max-width:800px)');
 const canvas=$('c'), ctx=canvas.getContext('2d'), origEl=$('orig');
 let STEP=3,W=0,H=0,N=0,buf32,imgData,cx,cy;
-let tx,ty,fx,fy,gx,gy,px,py,col,dly,tw,vis;
+let tx,ty,fx,fy,gx,gy,px,py,col,dly,tw,vis,vx,vy;
 let state='formed',tStart=0,durNow=DUR_FORMAR,raf=0;
 let origMode=false, origShown=false, showAt=0, settleAt=0;
 
@@ -308,6 +326,7 @@ function removeImage(i){
   if(!items.length){
     cur=-1; N=0; cancelAnimationFrame(raf); clearTimeout(slideTimer);
     canvas.style.display='none'; origEl.style.display='none'; origEl.style.opacity=0;
+    rc.style.display='none'; cancelAnimationFrame(rraf); rraf=0;
     $('drop').style.display='flex'; renderGrid(); return;
   }
   if(i<cur) cur--;
@@ -341,7 +360,8 @@ function armSlide(){
    IMAGEN -> PARTÍCULAS
    ===================================================== */
 function build(morph){
-  cancelAnimationFrame(raf);
+  if(rhythm && rstyle==='pix'){ showRhythm(); return; }
+  cancelAnimationFrame(raf); cancelAnimationFrame(rraf); rraf=0; rc.style.display='none';
   const oldN=N, oldx=px, oldy=py;
   const srcImg=items[cur].img;
   STEP = origMode ? 2 : +$('detail').value;
@@ -369,6 +389,7 @@ function build(morph){
   fx=new Float32Array(N); fy=new Float32Array(N); gx=new Float32Array(N); gy=new Float32Array(N);
   px=new Float32Array(N); py=new Float32Array(N);
   dly=new Float32Array(N); tw=new Float32Array(N); vis=new Uint8Array(N);
+  vx=new Float32Array(N); vy=new Float32Array(N);
   for(let i=0;i<N;i++) tw[i]=Math.random()*Math.PI*2;
   imgData=ctx.createImageData(W,H); buf32=new Uint32Array(imgData.data.buffer);
 
@@ -390,7 +411,9 @@ function build(morph){
 }
 
 function startForm(retraso,keepFrom){
-  state='formed'; durNow=DUR_FORMAR; tStart=performance.now(); settleAt=tStart+retraso+durNow+150;
+  if(rhythm){ retraso=Math.min(retraso,900); durNow=1400; } else durNow=DUR_FORMAR;
+  state='formed'; tStart=performance.now(); settleAt=tStart+retraso+durNow+150;
+  vx.fill(0); vy.fill(0);
   for(let i=0;i<N;i++){
     if(!keepFrom){ fx[i]=px[i]; fy[i]=py[i]; }
     gx[i]=tx[i]; gy[i]=ty[i];
@@ -413,6 +436,7 @@ function kick(){ cancelAnimationFrame(raf); raf=requestAnimationFrame(frame); }
 const easeOut4=t=>1-Math.pow(1-t,4), easeOut3=t=>1-Math.pow(1-t,3);
 
 function frame(now){
+  if(rhythm && rstyle==='boom' && state==='formed' && now>settleAt){ boomFrame(now); return; }
   const t=now-tStart, time=now*0.003, scat=state==='scattered';
   if(origMode && !scat && !origShown && now>settleAt){ origShown=true; showAt=now; origEl.style.opacity=1; }
   buf32.fill(0xFF000000);
@@ -465,7 +489,8 @@ function addTracks(files){
   if(wasEmpty||audio.paused) selectTrack(first,true); else renderTracks();
 }
 function selectTrack(i,play){
-  tcur=i; audio.src=tracks[i].url; renderTracks(); updateNow();
+  tcur=i; audio.src=tracks[i].url; fprev=-1; renderTracks(); updateNow();
+  if(rhythm) analyzeTrack(tracks[i]);
   if(play) audio.play().catch(()=>{ $('mmsg').textContent='Toca ▶ para reproducir'; });
   updatePlay();
 }
@@ -508,23 +533,41 @@ audio.addEventListener('timeupdate',()=>{
 $('seek').oninput=()=>{ if(audio.duration) audio.currentTime=$('seek').value/1000*audio.duration; };
 $('vol').oninput=()=>{ audio.volume=+$('vol').value; if(master) master.gain.value=audio.volume*0.6; };
 
-/* ---- melodía ambiental de respaldo (cuando no has subido música) ---- */
-let actx,master,synthOn=false,chordTimer,bellTimer,chordIdx=0;
+/* ---- audio compartido: analizador (para el ritmo) + melodía ambiental de respaldo ---- */
+let actx,master,analyser,fdata,synthBus,mediaSrc,synthOn=false,chordTimer,bellTimer,chordIdx=0;
 const CHORDS=[[110,220,261.63,329.63],[87.31,174.61,220,261.63],[130.81,261.63,329.63,392],[98,196,246.94,293.66]];
 const SCALE=[440,523.25,587.33,659.25,783.99,880,1046.5];
-function synthStart(){
-  if(synthOn) return; synthOn=true;
+function ensureCtx(){
   if(!actx){
     actx=new (window.AudioContext||window.webkitAudioContext)();
-    master=actx.createGain(); master.gain.value=audio.volume*0.6; master.connect(actx.destination);
+    analyser=actx.createAnalyser(); analyser.fftSize=2048; analyser.smoothingTimeConstant=0; analyser.minDecibels=-90; analyser.maxDecibels=0;
+    analyser.connect(actx.destination); fdata=new Uint8Array(analyser.frequencyBinCount);
+    synthBus=actx.createGain(); synthBus.gain.value=synthOn?1:0; synthBus.connect(analyser);
+    master=actx.createGain(); master.gain.value=audio.volume*0.6; master.connect(synthBus);
     const dl=actx.createDelay(1); dl.delayTime.value=0.45;
     const fb=actx.createGain(); fb.gain.value=0.45;
     const wet=actx.createGain(); wet.gain.value=0.5;
-    master.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(actx.destination);
+    master.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(synthBus);
   }
-  actx.resume(); chord(); bells(); chordTimer=setInterval(chord,8000); updatePlay();
+  return actx;
 }
-function synthStop(){ if(!synthOn) return; synthOn=false; clearInterval(chordTimer); clearTimeout(bellTimer); if(actx) actx.suspend(); updatePlay(); }
+function routeMedia(){          // pasa tu canción por el analizador (solo se hace al activar Ritmo)
+  ensureCtx();
+  if(!mediaSrc){ mediaSrc=actx.createMediaElementSource(audio); mediaSrc.connect(analyser); }
+  if(actx.state==='suspended') actx.resume();
+}
+['click','touchend','keydown'].forEach(ev=>window.addEventListener(ev,()=>{ if(actx&&actx.state==='suspended') actx.resume(); },true));
+
+function synthStart(){
+  if(synthOn) return; synthOn=true;
+  ensureCtx(); synthBus.gain.setTargetAtTime(1,actx.currentTime,0.05); actx.resume();
+  chord(); bells(); chordTimer=setInterval(chord,8000); updatePlay();
+}
+function synthStop(){
+  if(!synthOn) return; synthOn=false; clearInterval(chordTimer); clearTimeout(bellTimer);
+  if(actx) synthBus.gain.setTargetAtTime(0,actx.currentTime,0.08);
+  updatePlay();
+}
 function chord(){
   const n=actx.currentTime, notes=CHORDS[chordIdx++%CHORDS.length];
   notes.forEach(f=>{
@@ -542,6 +585,234 @@ function bells(){
   g.gain.setValueAtTime(0,n); g.gain.linearRampToValueAtTime(0.12,n+0.02); g.gain.exponentialRampToValueAtTime(0.0001,n+3);
   o.connect(g); g.connect(master); o.start(n); o.stop(n+3.1);
   bellTimer=setTimeout(bells,1500+Math.random()*2200);
+}
+
+/* =====================================================
+   ANÁLISIS DE LA CANCIÓN (mapa de golpes calculado de antemano)
+   En vez de adivinar el beat "en vivo", se decodifica el archivo,
+   se detectan los golpes (graves + ataques) y se disparan exactamente
+   cuando audio.currentTime los alcanza. Así queda sincronizado.
+   ===================================================== */
+const HOP=512;
+async function analyzeTrack(tr){
+  if(!tr || tr.beats || tr.analyzing || tr.failed) return;
+  tr.analyzing=true;
+  if(tracks[tcur]===tr) $('mmsg').textContent='⏳ Analizando el ritmo de la canción…';
+  try{
+    ensureCtx();
+    const ab=await (await fetch(tr.url)).arrayBuffer();
+    const buf=await new Promise((res,rej)=>actx.decodeAudioData(ab,res,rej));
+    const sr=buf.sampleRate, len=buf.length, nch=buf.numberOfChannels;
+    const c0=buf.getChannelData(0), c1=nch>1?buf.getChannelData(1):c0;
+    const nf=Math.floor(len/HOP);
+    const a=1-Math.exp(-2*Math.PI*180/sr);          // pasa-bajos ~180 Hz (bombo/bajo)
+    const Lc=new Float32Array(nf), Hc=new Float32Array(nf);
+    let lp=0, prev=0;
+    for(let f=0;f<nf;f++){
+      let sL=0,sH=0; const s0=f*HOP;
+      for(let n=0;n<HOP;n++){
+        const m=(c0[s0+n]+c1[s0+n])*0.5;
+        lp+=a*(m-lp); sL+=lp*lp;
+        const d=m-prev; prev=m; sH+=d*d;              // diferencia = realza agudos (caja, hi-hat)
+      }
+      Lc[f]=Math.log(1+Math.sqrt(sL/HOP)*100);
+      Hc[f]=Math.log(1+Math.sqrt(sH/HOP)*100);
+    }
+    const on=new Float32Array(nf);
+    for(let f=1;f<nf;f++){
+      on[f]=Math.max(0,Lc[f]-Lc[f-1]) + 0.7*Math.max(0,Hc[f]-Hc[f-1]);
+    }
+    tr.on=on; tr.sr=sr;
+    pickBeats(tr);
+    tr.analyzing=false;
+    if(tracks[tcur]===tr) $('mmsg').textContent=`♫ Ritmo detectado: ${tr.beats.length} golpes`;
+  }catch(e){
+    tr.analyzing=false; tr.failed=true;
+    if(tracks[tcur]===tr) $('mmsg').textContent='⚠ No se pudo analizar la canción; se usa detección en vivo';
+  }
+}
+function pickBeats(tr){
+  const on=tr.on; if(!on) return;
+  const nf=on.length, sens=+$('rsens').value;
+  const factor=2.4-sens*0.02;                          // más sensibilidad = umbral más bajo
+  const pre=new Float64Array(nf+1);
+  for(let i=0;i<nf;i++) pre[i+1]=pre[i]+on[i];
+  const gm=pre[nf]/Math.max(1,nf), R=43;               // ventana local ≈ ±0.5 s
+  const bt=[], bs=[], bi=[];
+  for(let i=2;i<nf-2;i++){
+    const v=on[i];
+    if(v<=on[i-1]||v<on[i+1]||v<=on[i-2]||v<on[i+2]) continue;   // máximo local
+    const lo=Math.max(0,i-R), hi=Math.min(nf,i+R+1);
+    const lm=(pre[hi]-pre[lo])/(hi-lo);
+    const thr=Math.max(lm,gm*0.5)*factor+0.03;
+    if(v<=thr) continue;
+    const minGap=Math.round(0.15*tr.sr/HOP);
+    const k=bi.length-1;
+    if(k>=0 && i-bi[k]<minGap){
+      if(v>on[bi[k]]){ bi[k]=i; bt[k]=(i+0.5)*HOP/tr.sr; bs[k]=Math.min(1.3,Math.max(0.6,0.6+0.4*v/thr)); }
+      continue;
+    }
+    bi.push(i); bt.push((i+0.5)*HOP/tr.sr); bs.push(Math.min(1.3,Math.max(0.6,0.6+0.4*v/thr)));
+  }
+  tr.beats=Float64Array.from(bt); tr.str=Float32Array.from(bs);
+}
+function firstAfter(arr,t){            // índice del primer golpe con tiempo > t
+  let lo=0, hi=arr.length;
+  while(lo<hi){ const m=(lo+hi)>>1; if(arr[m]>t) hi=m; else lo=m+1; }
+  return lo;
+}
+
+/* =====================================================
+   MODO RITMO: la imagen se pixeliza con el beat de la música
+   ===================================================== */
+const rc=$('rc'), rctx=rc.getContext('2d');
+const rbase=document.createElement('canvas'), rsmall=document.createElement('canvas');
+let rhythm=false, rraf=0, RW=0, RH=0, pulse=0, lvl=0, bavg=0.2, lastBeat=0, rlast=0, lastBass=0;
+const FOOT_DEF=$('foot').textContent;
+
+let rstyle='boom';
+$('bRhythm').onclick=()=>setRhythm(!rhythm);
+function footTxt(){
+  if(!rhythm) return FOOT_DEF;
+  return rstyle==='boom' ? '♫ Ritmo: reproduce una canción y los píxeles explotan con el beat'
+                         : '♫ Ritmo: reproduce una canción y la imagen se pixeliza con el beat';
+}
+function syncRhythmUI(){
+  $('bRhythm').classList.toggle('on',rhythm);
+  $('rhythmopts').style.display=rhythm?'flex':'none';
+  $('grpMode').classList.toggle('dis',rhythm);
+  $('pixopts').classList.toggle('dis',(rhythm&&rstyle==='pix')||origMode);
+  $('foot').textContent=footTxt();
+}
+function setRhythm(on){
+  rhythm=on;
+  if(on){ origMode=false; $('mPix').classList.add('on'); $('mOrig').classList.remove('on'); routeMedia(); if(tcur>=0) analyzeTrack(tracks[tcur]); }
+  else { cancelAnimationFrame(rraf); rraf=0; rc.style.display='none'; }
+  syncRhythmUI();
+  if(cur>=0) build(false);          // al desactivar: la foto vuelve a formarse con píxeles
+  if(on && mq.matches) setTab(null);
+}
+$('rstyle').onchange=()=>{ rstyle=$('rstyle').value; syncRhythmUI(); if(rhythm&&cur>=0) build(false); };
+
+// Beats: si la canción ya fue analizada se usan sus golpes exactos (sincronizados con audio.currentTime).
+// Si no (melodía ambiental o análisis pendiente) se usa un detector en vivo de "flujo espectral".
+let fMean=0.02, fDev=0.01, lastF=0, beatStr=1, silentSince=0, prevSpec=null, fprev=-1; const bq=[];
+$('rlag').oninput=()=>{ $('rlagv').textContent=$('rlag').value; };
+$('rsens').oninput=()=>{ if(tcur>=0 && tracks[tcur] && tracks[tcur].on) pickBeats(tracks[tcur]); };
+function audioStep(now,dt){
+  let beat=false;
+  const tr=tcur>=0?tracks[tcur]:null;
+  const useFile=!!(tr && tr.beats);
+  if(analyser){
+    if(!prevSpec||prevSpec.length!==fdata.length) prevSpec=new Float32Array(fdata.length);
+    analyser.getByteFrequencyData(fdata);
+    const bh=actx.sampleRate/analyser.fftSize;
+    const lo=Math.max(1,Math.round(40/bh)), hi=Math.max(lo+1,Math.round(200/bh)), mhi=Math.min(fdata.length-1,Math.round(2500/bh));
+    let fl=0, fm=0, eb=0, tot=0;
+    for(let i=lo;i<=hi;i++){ const d=fdata[i]-prevSpec[i]; if(d>0) fl+=d; eb+=fdata[i]; }
+    for(let i=hi+1;i<=mhi;i++){ const d=fdata[i]-prevSpec[i]; if(d>0) fm+=d; }
+    for(let i=0;i<fdata.length;i++){ tot+=fdata[i]; prevSpec[i]=fdata[i]; }
+    fl/=(hi-lo+1)*255; fm/=(mhi-hi)*255; eb/=(hi-lo+1)*255;
+    const f=fl+fm*0.6;
+    const k=2.6-$('rsens').value*0.02;                // más sensibilidad = umbral más bajo
+    const thr=fMean+k*fDev+0.012;
+    if(!useFile && f>thr && f>=lastF*0.85 && now-lastBeat>160){
+      lastBeat=now;
+      const str=Math.max(0.5,Math.min(1.3,(f-fMean)/(thr-fMean+1e-3)*0.7));
+      const lag=+$('rlag').value;
+      if(lag>0) bq.push({t:now+lag,s:str}); else { beat=true; pulse=1; beatStr=str; }
+    }
+    fMean+=(f-fMean)*0.06; fDev+=(Math.abs(f-fMean)-fDev)*0.06; lastF=f;
+    lvl+=(eb-lvl)*0.25;
+    // aviso si no llega señal de audio
+    const playing=tracks.length?!audio.paused:synthOn;
+    if(playing && tot===0){
+      if(!silentSince) silentSince=now;
+      else if(now-silentSince>1500){ $('foot').textContent='⚠ No llega audio al analizador: toca ▶ o apaga y vuelve a activar Ritmo'; if(actx.state==='suspended') actx.resume(); }
+    } else if(silentSince){ silentSince=0; $('foot').textContent=footTxt(); }
+  }
+  if(useFile){
+    if(!audio.paused){
+      // posición realmente audible = reloj del audio − latencia de salida − ajuste manual
+      const lat=(actx&&actx.outputLatency)?actx.outputLatency:0;
+      const adj=audio.currentTime-lat-(+$('rlag').value)/1000;
+      if(fprev<0||adj<fprev||adj-fprev>0.3){ fprev=adj; }     // salto (seek / pausa / cambio): no disparar
+      else{
+        let i=firstAfter(tr.beats,fprev);
+        while(i<tr.beats.length && tr.beats[i]<=adj){ beat=true; pulse=1; beatStr=tr.str[i]; i++; }
+        fprev=adj;
+      }
+    } else fprev=-1;
+  } else {
+    while(bq.length && bq[0].t<=now){ const e=bq.shift(); beat=true; pulse=1; beatStr=e.s; }   // beats con retraso (modo en vivo)
+    if(bq.length>8) bq.length=0;
+  }
+  pulse*=Math.exp(-dt/230);
+  $('beatdot').style.opacity=(0.15+0.85*pulse).toFixed(2);
+  return beat;
+}
+
+// EXPLOSIÓN: en cada beat los píxeles salen disparados y un "resorte" los regresa a su lugar
+function boomFrame(now){
+  const dt=Math.min(0.033,(now-rlast)/1000||0.016); rlast=now;
+  const I=$('rint').value/100;
+  const beat=audioStep(now,dt*1000);
+  if(beat){
+    const base=I*(380+480*beatStr), ox=W/2, oy=H/2;
+    for(let i=0;i<N;i++){
+      const dx=tx[i]-ox, dy=ty[i]-oy, d=Math.hypot(dx,dy)||1, nx=dx/d, ny=dy/d;
+      const v=base*(0.3+Math.random()*0.95), sw=(Math.random()-.5)*base*0.55;
+      vx[i]+=nx*v-ny*sw+(Math.random()-.5)*base*0.3;
+      vy[i]+=ny*v+nx*sw+(Math.random()-.5)*base*0.3;
+    }
+  }
+  buf32.fill(0xFF000000);
+  const K=16, C=5.2;                                   // fuerza del resorte y freno
+  for(let i=0;i<N;i++){
+    let x=px[i], y=py[i];
+    vx[i]+=((tx[i]-x)*K-vx[i]*C)*dt;
+    vy[i]+=((ty[i]-y)*K-vy[i]*C)*dt;
+    x+=vx[i]*dt; y+=vy[i]*dt; px[i]=x; py[i]=y;
+    const xi=x|0, yi=y|0;
+    if(xi<0||yi<0||xi>W-STEP||yi>H-STEP) continue;
+    const k=1+Math.min(0.7,(Math.abs(vx[i])+Math.abs(vy[i]))*0.0012);   // más brillo mientras vuelan
+    const r=Math.min(255,col[i*3]*k), g=Math.min(255,col[i*3+1]*k), b=Math.min(255,col[i*3+2]*k);
+    const c=0xFF000000|(b<<16)|(g<<8)|r;
+    for(let yy=0;yy<STEP;yy++){ const o=(yi+yy)*W+xi; for(let xx=0;xx<STEP;xx++) buf32[o+xx]=c; }
+  }
+  ctx.putImageData(imgData,0,0);
+  raf=requestAnimationFrame(frame);
+}
+
+function showRhythm(){
+  cancelAnimationFrame(raf); clearTimeout(slideTimer);
+  const im=items[cur].img, sc=1000/Math.max(im.width,im.height);
+  RW=rc.width=rbase.width=Math.round(im.width*sc); RH=rc.height=rbase.height=Math.round(im.height*sc);
+  rbase.getContext('2d').drawImage(im,0,0,RW,RH);
+  $('drop').style.display='none'; canvas.style.display='none'; origEl.style.display='none'; rc.style.display='block';
+  pulse=1; rlast=performance.now();
+  cancelAnimationFrame(rraf); rraf=requestAnimationFrame(rframe);
+  armSlide();
+}
+function rframe(now){
+  const dt=Math.min(60,now-rlast||16); rlast=now;
+  const I=$('rint').value/100;
+  audioStep(now,dt);
+  const amt=Math.min(1,pulse*0.95+lvl*0.35)*I, block=1+amt*(RW/16);
+  const zoom=1+pulse*0.04*I;
+
+  rctx.save(); rctx.clearRect(0,0,RW,RH);
+  rctx.translate(RW/2,RH/2); rctx.scale(zoom,zoom); rctx.translate(-RW/2,-RH/2);
+  if(block<1.6){ rctx.imageSmoothingEnabled=true; rctx.drawImage(rbase,0,0); }
+  else{
+    const sw=Math.max(6,Math.round(RW/block)), sh=Math.max(6,Math.round(RH/block));
+    rsmall.width=sw; rsmall.height=sh;
+    const sctx=rsmall.getContext('2d'); sctx.imageSmoothingEnabled=true; sctx.drawImage(rbase,0,0,sw,sh);
+    rctx.imageSmoothingEnabled=false; rctx.drawImage(rsmall,0,0,sw,sh,0,0,RW,RH);   // bloques grandes = más pixeleado
+  }
+  rctx.restore();
+  if(pulse>0.05){ rctx.globalCompositeOperation='lighter'; rctx.fillStyle=`rgba(255,255,255,${(pulse*0.10*I).toFixed(3)})`; rctx.fillRect(0,0,RW,RH); rctx.globalCompositeOperation='source-over'; }
+  rraf=requestAnimationFrame(rframe);
 }
 
 renderGrid(); renderTracks(); updatePlay();
